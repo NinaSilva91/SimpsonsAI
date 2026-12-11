@@ -1,23 +1,23 @@
-import os
 import json
 import io
-import torch
+from pathlib import Path
 
+import torch
 from PIL import Image
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from torchvision import transforms
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = Path(__file__).resolve().parent
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-modelo = torch.jit.load(
-    os.path.join(BASE_DIR, "modelo_simpsons.pt"),
-    map_location=device
-)
+# Cargar el modelo CNN (ResNet-50)
+modelo = torch.jit.load(str(BASE_DIR / "modelo_cnn.pt"), map_location=device)
 modelo.eval()
 
-with open(os.path.join(BASE_DIR, "clases.json"), encoding="utf-8") as f:
+# Cargar listado de las 20 clases
+with open(BASE_DIR / "clases.json", encoding="utf-8") as f:
     clases = json.load(f)
 
 transformacion = transforms.Compose([
@@ -29,7 +29,7 @@ transformacion = transforms.Compose([
     )
 ])
 
-app = FastAPI(title="API Simpson Classifier")
+app = FastAPI(title="API Simpson Classifier (ResNet-50)")
 
 app.add_middleware(
     CORSMiddleware,
@@ -41,7 +41,11 @@ app.add_middleware(
 
 @app.get("/")
 def inicio():
-    return {"mensaje": "API de Los Simpson funcionando"}
+    return {"mensaje": "API de Los Simpson funcionando (CNN ResNet-50)"}
+
+@app.get("/web")
+def pagina_web():
+    return FileResponse(str(BASE_DIR / "index.html"))
 
 @app.get("/classes")
 def obtener_clases():
@@ -65,14 +69,3 @@ async def predecir(file: UploadFile = File(...)):
         }
     except Exception as error:
         raise HTTPException(status_code=400, detail=str(error))
-
-
-from fastapi.responses import FileResponse
-
-from pathlib import Path
-BASE_DIR = Path(__file__).resolve().parent
-
-
-@app.get("/web")
-def pagina_web():
-    return FileResponse(str(BASE_DIR / "index.html"))
